@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salary Manager</title>
+<meta name="claude:search" content="A mobile salary and work record book. Add piece work with quantity and rate, see totals for each half-month, search history, calculate, and back up data. English and Roman Urdu, light and dark.">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#14202e;--mut:#526173;--line:#c9d2dd;--pri:#1f3a5f;--on:#fff;--chalk:#f2b705;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+:root[data-t=dark]{--bg:#0f1722;--card:#1a2534;--ink:#eef3f9;--mut:#a9b7c8;--line:#34465c;--pri:#9cc3f5;--on:#0f1722;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:560px;margin:auto;padding:12px 12px 100px}h1{font-size:1.35rem;margin:4px 0 12px}h2{font-size:1.1rem;margin:18px 0 8px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.hero{background:#1f3a5f;color:#fff;outline:2px dashed var(--chalk);outline-offset:-8px;padding:22px}.hero b{display:block;font-size:2.2rem}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;min-height:50px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{min-height:48px;font:inherit;font-weight:600;border:2px solid var(--pri);border-radius:10px;background:transparent;color:var(--pri);padding:6px 12px}
+button.p{background:var(--pri);color:var(--on)}button.d{border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.5}
+.w{width:100%;margin-top:10px}.r{display:flex;gap:8px;flex-wrap:wrap}.r>*{flex:1;min-width:0}.m{color:var(--mut);font-size:.9rem}
+.amt{font-size:1.8rem;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;font-size:.72rem;padding:6px 2px;color:var(--mut)}nav button span{display:block;font-size:1.4rem}nav .on{color:var(--ink);box-shadow:inset 0 3px var(--chalk)}
+.k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k button{min-height:58px;font-size:1.4rem}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:90vw}
+#toast{position:fixed;left:12px;right:12px;bottom:90px;background:var(--chalk);color:#14202e;border-radius:10px;padding:14px;font-weight:700;text-align:center}
+</style></head><body>
+<main id="app"></main><nav id="nav"></nav><div id="toast" role="status" hidden></div>
+<dialog id="dlg"><p id="msg"></p><div class="r"><button id="no"></button><button id="yes" class="d"></button></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+/* text: key: [English, Roman Urdu] */
+const L={home:['Home','Ghar'],add:['Add record','Record likhein'],search:['Search','Talash'],calc:['Calculator','Calculator'],set:['Settings','Settings'],
+month:['Month','Mahina'],period:['Salary period','Tankhwah ki muddat'],p1:['1st–15th','1 se 15 tareekh'],p2:['16th–end','16 se aakhir'],full:['Full month','Poora mahina'],year:['Whole year','Poora saal'],
+pcT:['Total PC','Kul PC'],amtT:['Total amount','Kul raqam'],count:['Records','Records'],
+date:['Entry date','Tareekh'],cut:['Cut No','Cut number'],name:['Work name','Kaam ka naam'],for:['Work for','Kis ka kaam'],other:['Other person / company','Doosra shakhs / company'],line:['Other line','Doosri line'],bundle:['Bundle','Bundle'],pc:['PC','PC'],rate:['PC rate','Fi PC rate'],amount:['Amount','Raqam'],
+apna:['Own','Apna'],oth:['Other','Doosra'],save:['Save','Mehfooz karein'],saved:['Saved','Mehfooz ho gaya'],edit:['Edit','Tabdeel'],del:['Delete','Mitaein'],cancel:['Cancel','Mansookh'],yes:['Yes','Haan'],
+delq:['Delete this record? This cannot be undone.','Ye record mitaein? Wapas nahi aayega.'],need:['Fill date, PC and PC rate with valid numbers.','Tareekh, PC aur rate sahi likhein.'],badnum:['Enter a valid number in','Sahi number likhein:'],
+all:['All','Sab'],none:['No records found.','Koi record nahi mila.'],fail:['Could not save. Try again.','Mehfooz nahi hua. Dobara koshish karein.'],
+rxa:['PC × Rate','PC × Rate'],gen:['General calculator','Aam calculator'],
+lang:['Language','Zaban'],theme:['Theme','Rang'],light:['Light','Roshan'],dark:['Dark','Gehra'],fields:['Manage fields / headings','Khanay aur unwaan badlein'],nf:['Add field','Naya khana jorein'],fname:['Heading name','Khanay ka naam'],type:['Type','Qisam'],opts:['Choices, separated by commas','Intikhab, comma se alag karein'],
+text:['Short text','Mukhtasar tehreer'],number:['Whole number','Poora number'],decimal:['Decimal number','Ashariya number'],dt:['Date','Tareekh'],select:['Dropdown','List se intikhab'],
+rename:['Rename','Naam badlein'],hide:['Hide','Chupaein'],show:['Restore','Wapas laein'],fdq:['Delete this field? It leaves the forms. Saved values stay inside records and backups.','Ye khana mitaein? Form se hat jayega, purana data records aur backup mein rahega.'],core:['Needed for totals','Hisaab ke liye zaroori'],
+back:['Backup','Backup'],exp:['Export backup file','Backup file banaein'],csv:['Export CSV','CSV file banaein'],copy:['Copy backup text','Backup ki tehreer copy karein'],imp:['Restore from a file','File se wapas laein'],paste:['Or paste backup text here','Ya backup ki tehreer yahan paste karein'],rest:['Restore pasted text','Paste ki hui tehreer wapas laein'],
+rq:['This REPLACES all current records and settings with the backup. Continue? Records in backup:','Mojooda sab records aur settings backup se BADAL jayenge. Jari rakhein? Backup ke records:'],bad:['This is not a valid backup. Nothing changed.','Ye sahi backup nahi. Kuch nahi badla.'],
+warn:['Data lives only on this phone. Clearing browser data or uninstalling can remove it, so back up every week.','Data sirf is phone mein hai. Browser data saaf karne ya app hatane se mit sakta hai, is liye har hafte backup lein.']};
+const CORE=['date','period','pc','rate','amount'];
+const DEF=[['date','date'],['period','select'],['cut','text'],['name','text'],['for','select'],['other','text'],['line','text'],['bundle','number'],['pc','number'],['rate','decimal'],['amount','decimal']].map(([id,type])=>({id,type,label:'',hidden:false}));
+let db,S={lang:0,theme:'light',fields:DEF},R=[],view='home',editId=null,F={},busy=false;
+const t=k=>L[k][S.lang];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const label=f=>f.label||t(f.id==='date'?'date':f.id);
+const field=id=>S.fields.find(f=>f.id===id);
+const lab=id=>esc(field(id)?label(field(id)):t(id));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const perOf=d=>+d.slice(8,10)<=15?1:2;
+const calcAmt=(a,b)=>Math.round((a*b+Number.EPSILON)*100)/100;
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-PK',{maximumFractionDigits:2});
+const sum=a=>({n:a.length,pc:a.reduce((s,r)=>s+ +r.v.pc,0),amt:a.reduce((s,r)=>s+Math.round(r.amount*100),0)/100});
+/* IndexedDB. Upgrades only add missing stores, never erase. */
+const open=()=>new Promise((ok,no)=>{const q=indexedDB.open('salary-manager',1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('records'))d.createObjectStore('records',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta')};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const tx=fn=>new Promise((ok,no)=>{const x=db.transaction(['records','meta'],'readwrite');fn(x.objectStore('records'),x.objectStore('meta'));x.oncomplete=ok;x.onerror=x.onabort=()=>no(x.error)});
+const getAll=(s,k)=>new Promise((ok,no)=>{const o=db.transaction(s).objectStore(s),q=k?o.get(k):o.getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const saveS=()=>tx((r,m)=>m.put(S,'settings')).catch(()=>toast(t('fail')));
+function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toast.i);toast.i=setTimeout(()=>e.hidden=true,2500)}
+function ask(m){return new Promise(ok=>{const d=$('#dlg');$('#msg').textContent=m;$('#yes').textContent=t('yes');$('#no').textContent=t('cancel');$('#yes').onclick=()=>{d.close();ok(true)};$('#no').onclick=()=>{d.close();ok(false)};d.oncancel=()=>ok(false);d.showModal()})}
+const opts=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${String(k)===String(v)?' selected':''}>${esc(n)}</option>`).join('');
+const periods=()=>[[1,t('p1')],[2,t('p2')]];
+const stats=s=>`<div class="r"><div>${t('pcT')}<br><strong>${fmt(s.pc)}</strong></div><div>${t('amtT')}<br><strong>Rs. ${fmt(s.amt)}</strong></div><div>${t('count')}<br><strong>${s.n}</strong></div></div>`;
+const card=r=>`<div class="c"><div class="r"><strong>${esc(r.v.name||'—')}</strong><strong style="text-align:right">Rs. ${fmt(r.amount)}</strong></div><div class="m">${esc(r.date)}, ${t('p'+r.period)}</div>${S.fields.filter(f=>!f.hidden&&!['date','period','name','amount'].includes(f.id)&&r.v[f.id]!==''&&r.v[f.id]!=null).map(f=>`<div>${esc(label(f))}: ${esc(f.id==='for'?t(r.v.for==='Other'?'oth':'apna'):r.v[f.id])}</div>`).join('')}<div class="r" style="margin-top:8px"><button data-a="edit" data-id="${r.id}">${t('edit')}</button><button class="d" data-a="del" data-id="${r.id}">${t('del')}</button></div></div>`;
+let H={month:today().slice(0,7),period:perOf(today())};
+const V={
+home(){const a=R.filter(r=>r.date.startsWith(H.month)&&r.period==H.period),s=sum(a);
+return `<h1>Salary Manager</h1><div class="r"><label>${t('month')}<input type="month" data-h="month" value="${H.month}"></label><label>${t('period')}<select data-h="period">${opts(periods(),H.period)}</select></label></div>
+<div class="c hero">${t('amtT')}<b>Rs. ${fmt(s.amt)}</b>${t('pcT')}: ${fmt(s.pc)}<br>${t('count')}: ${s.n}</div>
+<button class="p w" data-a="new">➕ ${t('add')}</button><button class="w" data-a="go" data-id="search">🔍 ${t('search')}</button><button class="w" data-a="go" data-id="calc">🧮 ${t('calc')}</button>`},
+add(){const r=R.find(x=>x.id===editId),v=r?r.v:{for:'Apna'},d=r?r.date:today();
+const input=f=>{const a=`id="f_${f.id}" data-f="${f.id}"`,x=v[f.id]??'';
+if(f.id==='date')return `<input type="date" ${a} value="${d}">`;
+if(f.id==='period')return `<select ${a}>${opts(periods(),r?r.period:perOf(d))}</select>`;
+if(f.id==='for')return `<select ${a}>${opts([['Apna',t('apna')],['Other',t('oth')]],x)}</select>`;
+if(f.id==='amount')return `<div class="c amt" id="f_amount">Rs. ${fmt(r?r.amount:0)}</div>`;
+if(f.type==='select'){const o=f.options||[];return `<select ${a}>${opts([['','—'],...(x&&!o.includes(x)?[x,...o]:o).map(i=>[i,i])],x)}</select>`}
+if(f.type==='date')return `<input type="date" ${a} value="${esc(x)}">`;
+const num=f.type==='number'||f.type==='decimal';
+return `<input ${a} value="${esc(x)}" autocomplete="off" ${num?`inputmode="${f.type==='number'?'numeric':'decimal'}"`:`list="l_${f.id}"`}>${num?'':`<datalist id="l_${f.id}">${[...new Set([...(f.id==='line'?['Line 1','Line 2','Line 3']:[]),...R.map(q=>q.v[f.id]).filter(Boolean)])].map(i=>`<option value="${esc(i)}">`).join('')}</datalist>`}`};
+return `<h1>${r?t('edit'):t('add')}</h1>${S.fields.filter(f=>!f.hidden).map(f=>`<div id="w_${f.id}"><label for="f_${f.id}">${esc(label(f))}</label>${input(f)}</div>`).join('')}<button class="p w" id="save" data-a="save">${t('save')}</button>${r?`<button class="w" data-a="go" data-id="search">${t('cancel')}</button>`:''}`},
+search(){const F_=(k,h,i)=>`<label>${h}${i}</label>`,inp=k=>F_(k,lab(k),`<input data-s="${k}" value="${esc(F[k]||'')}">`);
+return `<h1>${t('search')}</h1><div class="c">${F_('m',t('month'),`<input type="month" data-s="month" value="${F.month||''}">`)}${F_('p',t('period'),`<select data-s="period">${opts([['',t('all')],...periods()],F.period||'')}</select>`)}${inp('name')}${inp('cut')}${F_('f',lab('for'),`<select data-s="for">${opts([['',t('all')],['Apna',t('apna')],['Other',t('oth')]],F.for||'')}</select>`)}${inp('other')}${inp('line')}</div><div id="res">${results()}</div>`},
+calc(){return `<h1>${t('calc')}</h1><div class="c"><h2>${t('rxa')}</h2><label>PC<input id="cq" inputmode="decimal"></label><label>${t('rate')} (PKR)<input id="cr" inputmode="decimal"></label><p class="amt" id="co">Rs. 0</p></div><div class="c"><h2>${t('gen')}</h2><p class="amt" id="scr" style="text-align:right">${C.s}</p><div class="k">${['C','⌫','÷','×','7','8','9','-','4','5','6','+','1','2','3','=','0','.'].map(k=>`<button data-a="key" data-id="${k}">${k}</button>`).join('')}</div></div>`},
+set(){return `<h1>${t('set')}</h1><label>${t('lang')}<select data-c="lang">${opts([[0,'English'],[1,'Roman Urdu']],S.lang)}</select></label><label>${t('theme')}<select data-c="theme">${opts([['light',t('light')],['dark',t('dark')]],S.theme)}</select></label>
+<h2>${t('fields')}</h2>${S.fields.map((f,i)=>`<div class="c" style="${f.hidden?'opacity:.6':''}"><strong>${esc(label(f))}</strong> <span class="m">${t(f.type==='date'?'dt':f.type)}${CORE.includes(f.id)?', '+t('core'):''}</span><div class="r"><button data-a="up" data-id="${i}" aria-label="up">↑</button><button data-a="down" data-id="${i}" aria-label="down">↓</button><button data-a="ren" data-id="${i}">${t('rename')}</button>${CORE.includes(f.id)?'':`<button data-a="hide" data-id="${i}">${t(f.hidden?'show':'hide')}</button><button class="d" data-a="fdel" data-id="${i}">${t('del')}</button>`}</div></div>`).join('')}
+<div class="c"><label>${t('fname')}<input id="nn"></label><label>${t('type')}<select id="nt">${opts([['text',t('text')],['number',t('number')],['decimal',t('decimal')],['date',t('dt')],['select',t('select')]])}</select></label><label>${t('opts')}<input id="no_"></label><button class="p w" data-a="nf">${t('nf')}</button></div>
+<h2>${t('back')}</h2><p class="m">${t('warn')}</p><button class="p w" data-a="exp">${t('exp')}</button><button class="w" data-a="copy">${t('copy')}</button><button class="w" data-a="csv">${t('csv')}</button><label>${t('imp')}<input type="file" id="file" accept=".json,application/json"></label><label>${t('paste')}<textarea id="pt" rows="3"></textarea></label><button class="w" data-a="paste">${t('rest')}</button>`}};
+function found(){const has=(r,k)=>String(r.v[k]??'').toLowerCase().includes((F[k]||'').trim().toLowerCase());
+return R.filter(r=>(!F.month||r.date.startsWith(F.month))&&(!F.period||r.period==F.period)&&(!F.for||r.v.for===F.for)&&['name','cut','other','line'].every(k=>has(r,k))).sort((a,b)=>b.date.localeCompare(a.date))}
+function results(){const a=found(),m=F.month||H.month,inM=R.filter(r=>r.date.startsWith(m));
+return `<div class="c">${stats(sum(a))}</div><details class="c"><summary>${m}</summary>${[['p1',inM.filter(r=>r.period==1)],['p2',inM.filter(r=>r.period==2)],['full',inM],['year',R.filter(r=>r.date.startsWith(m.slice(0,4)))]].map(([k,x])=>`<h2>${t(k)}</h2>${stats(sum(x))}`).join('')}</details>${a.map(card).join('')||`<p>${t('none')}</p>`}`}
+function render(){document.documentElement.dataset.t=S.theme;
+$('#app').innerHTML=V[view]();
+$('#nav').innerHTML=[['home','🏠'],['add','➕'],['search','🔍'],['calc','🧮'],['set','⚙️']].map(([k,i])=>`<button data-a="${k==='add'?'new':'go'}" data-id="${k}" class="${view===k?'on':''}"><span>${i}</span>${t(k)}</button>`).join('');
+if(view==='add')live()}
+function live(){const g=i=>$('#f_'+i);if(g('other'))$('#w_other').hidden=g('for')?g('for').value!=='Other':false;
+const a=+g('pc').value,b=+g('rate').value;if(g('amount'))g('amount').textContent='Rs. '+fmt(Number.isFinite(a*b)?calcAmt(a,b):0)}
+async function save(){if(busy)return;const old=R.find(x=>x.id===editId),v={...(old?old.v:{})};
+document.querySelectorAll('[data-f]').forEach(e=>v[e.dataset.f]=e.value.trim());
+const date=v.date,period=+v.period;delete v.date;delete v.period;
+const ok=x=>x!==''&&Number.isFinite(+x)&&+x>=0;
+if(!date||!ok(v.pc)||!ok(v.rate))return toast(t('need'));
+for(const f of S.fields)if(!f.hidden&&!CORE.includes(f.id)&&['number','decimal'].includes(f.type)&&v[f.id]&&(!ok(v[f.id])||(f.type==='number'&&!Number.isInteger(+v[f.id]))))return toast(t('badnum')+' '+label(f));
+if(!field('for').hidden&&v.for!=='Other')v.other='';
+const r={id:old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date,period,v,amount:calcAmt(+v.pc,+v.rate)};
+busy=true;$('#save').disabled=true;
+try{await tx(s=>s.put(r));R=R.filter(x=>x.id!==r.id).concat(r);H={month:date.slice(0,7),period};const was=editId;editId=null;view=was?'search':'add';render();toast(t('saved'))}catch(e){toast(t('fail'));$('#save').disabled=false}busy=false}
+/* calculator */
+let C={s:'0',a:null,op:'',fresh:true};
+function key(k){const run=()=>{const b=+C.s,a=C.a,x={'+':a+b,'-':a-b,'×':a*b,'÷':b?a/b:NaN}[C.op];C.s=Number.isFinite(x)?String(+x.toPrecision(12)):'Error'};
+if(k==='C')C={s:'0',a:null,op:'',fresh:true};
+else if(C.s==='Error')return;
+else if(k==='⌫'){C.s=C.s.slice(0,-1)||'0'}
+else if('+-×÷'.includes(k)){if(C.op&&!C.fresh)run();C.a=+C.s;C.op=k;C.fresh=true}
+else if(k==='='){if(C.op){run();C.op='';C.fresh=true}}
+else{if(C.fresh){C.s='0';C.fresh=false}if(k==='.'){if(!C.s.includes('.'))C.s+='.'}else C.s=C.s==='0'?k:C.s+k}
+$('#scr').textContent=C.s}
+/* backup */
+const backup=()=>JSON.stringify({app:'salary-manager',version:1,settings:S,records:R});
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function csv(){const fs=S.fields.filter(f=>!['date','period','amount'].includes(f.id));
+const q=x=>{x=String(x??'');if(/^[=+@\-\t]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+return '\ufeff'+[[t('date'),t('period'),...fs.map(label),t('amount')],...R.map(r=>[r.date,t('p'+r.period),...fs.map(f=>r.v[f.id]),r.amount])].map(a=>a.map(q).join(',')).join('\r\n')}
+function parse(text){const d=JSON.parse(text),s=d.settings,id=x=>typeof x==='string'&&/^\w+$/.test(x);
+const good=d.app==='salary-manager'&&d.version===1&&s&&[0,1].includes(s.lang)&&['light','dark'].includes(s.theme)&&Array.isArray(s.fields)&&s.fields.every(f=>f&&id(f.id)&&typeof f.label==='string'&&['text','number','decimal','date','select'].includes(f.type)&&(!f.options||Array.isArray(f.options))&&(f.label||L[f.id]))&&CORE.every(c=>s.fields.some(f=>f.id===c&&!f.hidden))&&Array.isArray(d.records)&&d.records.every(r=>r&&id(r.id)&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&[1,2].includes(r.period)&&r.v&&Number.isFinite(+r.v.pc)&&Number.isFinite(+r.v.rate)&&Number.isFinite(r.amount));
+if(!good)throw Error('bad');return d}
+async function restore(text){let d;try{d=parse(text)}catch(e){return toast(t('bad'))}
+if(!await ask(t('rq')+' '+d.records.length))return;
+try{await tx((r,m)=>{r.clear();d.records.forEach(x=>r.put(x));m.put(d.settings,'settings')});S=d.settings;R=d.records;editId=null;render();toast(t('saved'))}catch(e){toast(t('fail'))}}
+/* actions */
+const A={go(id){view=id;editId=null;render();scrollTo(0,0)},new(){view='add';editId=null;render();scrollTo(0,0)},save,key,
+edit(id){editId=id;view='add';render();scrollTo(0,0)},
+async del(id){if(!await ask(t('delq')))return;try{await tx(r=>r.delete(id));R=R.filter(r=>r.id!==id);render()}catch(e){toast(t('fail'))}},
+up(i){move(+i,-1)},down(i){move(+i,1)},
+ren(i){const f=S.fields[i],d=$('#dlg');ask(t('rename')).then(y=>{const n=$('#rn').value.trim();if(y&&n){f.label=n;saveS();render()}});$('#msg').innerHTML=`${t('rename')}<input id="rn" value="${esc(label(f))}">`},
+hide(i){S.fields[i].hidden=!S.fields[i].hidden;saveS();render()},
+async fdel(i){if(await ask(t('fdq'))){S.fields.splice(i,1);saveS();render()}},
+nf(){const n=$('#nn').value.trim(),type=$('#nt').value,o=$('#no_').value.split(',').map(x=>x.trim()).filter(Boolean);
+if(!n)return toast(t('fname'));if(type==='select'&&!o.length)return toast(t('opts'));
+S.fields.push({id:'c'+Date.now().toString(36),type,label:n,hidden:false,options:o});saveS();render();toast(t('saved'))},
+exp(){download('salary-backup-'+today()+'.json',backup(),'application/json')},
+csv(){download('salary-records-'+today()+'.csv',csv(),'text/csv')},
+copy(){$('#pt').value=backup();$('#pt').select();navigator.clipboard?.writeText(backup()).then(()=>toast(t('saved')),()=>{})},
+paste(){restore($('#pt').value)}};
+function move(i,d){const j=i+d,a=S.fields;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];saveS();render()}
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.id)});
+addEventListener('input',e=>{const x=e.target;
+if(x.dataset.s){F[x.dataset.s]=x.value;$('#res').innerHTML=results()}
+if(x.dataset.f){if(x.id==='f_date'&&x.value&&$('#f_period'))$('#f_period').value=perOf(x.value);live()}
+if(x.id==='cq'||x.id==='cr'){const n=calcAmt(+$('#cq').value,+$('#cr').value);$('#co').textContent='Rs. '+fmt(Number.isFinite(n)?n:0)}});
+addEventListener('change',e=>{const x=e.target;
+if(x.dataset.h){if(x.value)H[x.dataset.h]=x.dataset.h==='period'?+x.value:x.value;render()}
+if(x.dataset.c){S[x.dataset.c]=x.dataset.c==='lang'?+x.value:x.value;saveS();render()}
+if(x.id==='file'&&x.files[0])x.files[0].text().then(restore)});
+open().then(async d=>{db=d;S=await getAll('meta','settings')||S;R=await getAll('records');render();navigator.storage?.persist?.()}).catch(()=>$('#app').textContent='Storage is not available. Open this in Chrome (not private mode).');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
